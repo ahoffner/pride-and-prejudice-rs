@@ -1,0 +1,19 @@
+# Cargo
+/target/
+**/*.rs.bk
+
+# The 1813 legacy build (manuscript.h is generated from tools/original/)
+/legacy/build/
+
+# Benchmarks: regenerate with tools/bench.sh; the lead commits the final run.
+/BENCHMARKS.generated.json
+/criterion/
+
+# Editors and other household clutter
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+*.pyc

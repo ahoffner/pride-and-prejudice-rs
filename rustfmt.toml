@@ -1,0 +1,8 @@
+# rustfmt configuration for the Netherfield rewrite.
+#
+# `use_small_heuristics = "Max"` lets a short struct literal stay on one
+# line, as a short sentence of Austen's stays in one breath. Imports sort in
+# the 2021 style because Mr. Darcy learnt them that way and will not be
+# moved. Run `cargo fmt` before every pull request; CI checks it.
+style_edition = "2021"
+use_small_heuristics = "Max"

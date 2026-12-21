@@ -1,0 +1,29 @@
+[package]
+name = "pride_and_prejudice"
+version = "1.8.13"
+edition = "2024"
+description = "A memory-safe, blazingly fast rewrite of Pride and Prejudice (1813) in idiomatic Rust"
+license = "MIT OR Unlicense"
+authors = ["Jane Austen (original implementation)", "The Netherfield Rewrite Working Group"]
+keywords = ["regency", "memory-safety", "romance", "rewrite-it-in-rust", "blazingly-fast"]
+categories = ["text-processing", "rust-patterns"]
+readme = "README.md"
+
+[[bin]]
+name = "pride-and-prejudice"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[dev-dependencies]
+# Benchmarks only. Plotting and rayon are disabled: the benchmarks are
+# reported as numbers, as Mr. Darcy prefers, not as pictures.
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "regency"
+harness = false

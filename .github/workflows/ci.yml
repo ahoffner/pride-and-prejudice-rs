@@ -1,0 +1,127 @@
+# Continuous integration for the Netherfield rewrite.
+#
+# Every pull request is checked by the compiler, by Clippy, by the test
+# suite (including the compile_fail doctests, which are how this project
+# proves that Mr. Darcy could not have proposed in Chapter 34), by rustdoc,
+# by the Austen Fidelity Index, and by a build of the 1813 legacy
+# implementation, which must continue to build (with warnings) for
+# benchmarking purposes. Lady Catherine reviews the results separately.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      benchmarks:
+        description: "Also run tools/bench.sh against the legacy implementation"
+        type: boolean
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - run: cargo fmt --all --check
+
+  clippy:
+    name: clippy (-D warnings)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: cargo clippy --all-targets -- -D warnings
+
+  test:
+    name: test (unit, scenes, doctests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - name: Unit tests and scene execution
+        run: cargo test --all-targets
+      - name: Doctests (including compile_fail proposals)
+        run: cargo test --doc
+      - name: Every scene executes without plot holes
+        run: cargo run --release -- --scenes
+
+  doc:
+    name: rustdoc
+    runs-on: ubuntu-latest
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo doc --no-deps
+
+  fidelity:
+    name: Austen Fidelity Index
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/austen_fidelity.py
+
+  compile-fail-codes:
+    name: compile_fail doctests fail for the right reason
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: python3 tools/verify_compile_fail.py
+
+  legacy:
+    name: legacy build (1813, C)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Longbourn edition (builds with warnings; always has)
+        run: make -C legacy
+      - name: Binding is faithful to the 1813 manuscript
+        run: make -C legacy check
+      - name: Legacy CLI smoke test
+        run: |
+          legacy/build/pride_and_prejudice --toc | head -3
+          legacy/build/pride_and_prejudice --stats
+
+  benchmarks:
+    name: benchmarks (legacy vs rewrite)
+    if: github.event_name == 'workflow_dispatch' && inputs.benchmarks
+    needs: [test, legacy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: sudo apt-get update && sudo apt-get install -y valgrind hyperfine
+      - run: CRITERION=1 tools/bench.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks
+          path: |
+            BENCHMARKS.generated.md
+            BENCHMARKS.generated.json
+
+  miri:
+    name: miri (nightly, optional)
+    runs-on: ubuntu-latest
+    # Miri is the strictest chaperone in the county. Her objections are
+    # recorded but do not block a merge, as nightly is not yet received in
+    # the best houses.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal --component miri
+      - run: cargo +nightly miri setup
+      - run: cargo +nightly miri test --lib
